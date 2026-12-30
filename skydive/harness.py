@@ -291,6 +291,7 @@ def build_skydive_agent(
         instructions=SYSTEM_PROMPT,
         model_settings=settings,
         toolsets=mcp_toolsets or None,
+        max_tool_concurrency=1,  # GUI actions MUST run strictly sequentially in exact order!
         retries=1,
     )
 
