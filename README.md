@@ -68,3 +68,6 @@ python3 -m skydive.cli run --mode confirm "Open Calculator and compute 29 * 37"
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Development Log
+See [DEVLOG.md](DEVLOG.md) for engineering notes, latency profiling, and post-mortems of real-world issues encountered during development.
