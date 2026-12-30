@@ -472,10 +472,20 @@ func cmdFocusApp(args: [String]) {
         fail("Usage: skydive-mac focus-app <app_name>")
     }
     let lower = appName.lowercased()
-    for app in NSWorkspace.shared.runningApplications {
+    // Only match real foreground GUI apps (.regular), never invisible XPC helpers like LinkedNotesUIService!
+    let regularApps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+    for app in regularApps {
         let name = (app.localizedName ?? "").lowercased()
         let bundle = (app.bundleIdentifier ?? "").lowercased()
-        if name == lower || bundle == lower || name.contains(lower) {
+        if name == lower || bundle == lower {
+            app.activate(options: [])
+            printJSON(["ok": true, "app": app.localizedName ?? appName, "method": "activate"])
+            return
+        }
+    }
+    for app in regularApps {
+        let name = (app.localizedName ?? "").lowercased()
+        if name.contains(lower) {
             app.activate(options: [])
             printJSON(["ok": true, "app": app.localizedName ?? appName, "method": "activate"])
             return

@@ -79,3 +79,8 @@
 - **解法**：
   1. 悬浮窗默认停靠位置从顶部正中改为**右下角**，彻底避开浏览器地址栏与应用顶部工具栏；
   2. 新增 `click_through` IPC 协议：执行任意 GUI 输入动作（`click` / `type_text` / `hotkey` / `scroll` / `drag`）前自动将悬浮窗设为 `ignoresMouseEvents = true` 并 `resignKey()`，动作完成后立即恢复——哪怕悬浮窗被拖到按钮正上方，Agent 也永远不会再误点或误输入到自己身上！
+
+### 坑 12：`focus_app("Notes")` 误激活后台隐身 XPC 服务 `LinkedNotesUIService`
+- **现象**：Agent 调用 `focus_app("Notes")` 打开备忘录，日志返回 `Focused app 'LinkedNotesUIService'`，屏幕上根本没有备忘录窗口，导致后续 25 步盲点空屏幕。
+- **根因**：`NSWorkspace.shared.runningApplications` 包含所有无界面的后台 XPC 进程，模糊子串匹配 `name.contains("notes")` 命中了 `LinkedNotesUIService` 而跳过 `/usr/bin/open -a Notes`。
+- **解法**：在 [native/skydive_mac.swift](native/skydive_mac.swift) 的 `cmdFocusApp` 中仅过滤 `activationPolicy == .regular` 的真实前台 GUI 应用，并优先精确匹配，未运行则直接走 `/usr/bin/open -a`。
