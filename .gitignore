@@ -1,0 +1,29 @@
+# Local secrets & user configuration (NEVER commit!)
+config.toml
+config.local.toml
+.env
+.env.*
+*.key
+*.pem
+
+# Runtime artifacts, screenshots, and audit logs
+runs/
+*.log
+
+# Compiled native binaries (rebuilt via `make -C native`)
+bin/
+
+# Python caches & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# macOS & IDE
+.DS_Store
+.vscode/
+.idea/
