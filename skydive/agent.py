@@ -297,7 +297,10 @@ class SkydiveAgent:
                     if outcome.text_output:
                         self.console.print(f"[green]Assistant:[/] {outcome.text_output}")
                         if self.hud is not None:
-                            self.hud.log(outcome.text_output[:200], level="info")
+                            self.hud.log(outcome.text_output[:300], level="info")
+                        if outcome.tool_count == 0:
+                            final_summary = outcome.text_output
+                            break
 
                     if outcome.aborted or self.steering.is_stopped:
                         final_summary = self.steering.stop_reason or "Aborted."

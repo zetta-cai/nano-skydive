@@ -452,12 +452,15 @@ class HarnessSession:
         ) as run:
             async for node in run:
                 if Agent.is_call_tools_node(node):
-                    # Execute all tool calls emitted in this turn (built-in + MCP), capture ToolReturnParts,
+                    # Execute all tool calls emitted in this turn (built-in + MCP), capture ToolReturnParts
+                    # (or EndNode plain-text output if the model answered directly without tool calls),
                     # and return so our perception engine immediately captures the fresh post-action screen!
                     next_node = await run.next(node)
                     updated_messages = list(run.all_messages())
                     if Agent.is_model_request_node(next_node):
                         updated_messages.append(next_node.request)
+                    elif Agent.is_end_node(next_node):
+                        text_output = str(next_node.data.output or "")
                     break
                 if Agent.is_end_node(node):
                     text_output = str(node.data.output or "")

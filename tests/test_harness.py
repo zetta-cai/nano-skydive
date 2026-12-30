@@ -107,6 +107,33 @@ class TestPydanticAIHarness(unittest.TestCase):
 
         asyncio.run(_scenario())
 
+    def test_harness_step_captures_plain_text_end_node(self) -> None:
+        async def _scenario() -> None:
+            cfg = SkydiveConfig()
+            agent = build_skydive_agent(cfg)
+            session = HarnessSession(cfg)
+            session.start_new_goal("What is on screen?")
+
+            deps = SkydiveDeps(
+                config=cfg,
+                screen=_make_screen(),
+                safety_gate=SafetyGate(cfg.safety),
+                loop_guard=LoopGuard(),
+                executor=ActionExecutor(MacBridge(), cfg.runtime),
+                steering=SteeringController(cfg),
+                audit=AuditLogger(Path("/tmp/skydive_test_audit2.jsonl")),
+                console=Console(quiet=True),
+                step=1,
+            )
+
+            with agent.override(model=TestModel(call_tools=[], custom_output_text="Safari is open.")):
+                outcome = await session.step(agent, deps=deps)
+
+            self.assertEqual(outcome.tool_count, 0)
+            self.assertEqual(outcome.text_output, "Safari is open.")
+
+        asyncio.run(_scenario())
+
     def test_mcp_server_config_model(self) -> None:
         cfg = SkydiveConfig(
             mcp_servers=[
