@@ -12,22 +12,19 @@ from rich.panel import Panel
 
 from skydive.agent import SkydiveAgent
 from skydive.config import SkydiveConfig
-from skydive.context import ContextManager
+from skydive.harness import HarnessSession
 from skydive.hud_bridge import HudBridge
-from skydive.llm import VLLMClient
 from skydive.mac_bridge import KillswitchWatcher, MacBridge
 
 
 class LiveSession:
-    """Keeps the Floating Capsule HUD open permanently for multi-turn tasks, /new, and /compact."""
-
-    AUTO_COMPACT_TURNS = 16
+    """Keeps the Floating Capsule HUD open permanently for multi-turn PydanticAI tasks, /new, and /compact."""
 
     def __init__(self, config: SkydiveConfig, console: Console | None = None) -> None:
         self.config = config
         self.console = console or Console()
         self.bridge = MacBridge()
-        self.context = ContextManager(vision_window_size=config.perception.vision_window_size)
+        self.session = HarnessSession(config)
         self.hud: HudBridge | None = None
         self.killswitch: KillswitchWatcher | None = None
 
@@ -43,7 +40,7 @@ class LiveSession:
                 status="idle",
                 step=0,
                 max_steps=self.config.safety.max_steps,
-                turns=len(self.context.turns),
+                turns=self.session.total_turns,
                 model=self.config.llm.model,
                 mode=self.config.safety.mode,
                 dry_run=self.config.safety.dry_run,
@@ -53,7 +50,7 @@ class LiveSession:
     def _reset_session(self) -> None:
         if self._active_agent is not None:
             self._active_agent.steering.trigger_stop("Starting new session (/new)")
-        self.context.reset()
+        self.session.reset()
         if self.hud is not None:
             self.hud.clear_logs()
             self.hud.log("已开启新会话（历史上下文已清空）", level="info")
@@ -61,19 +58,18 @@ class LiveSession:
         self.console.print("[bold cyan][NEW SESSION] Cleared multi-turn context.[/]")
 
     async def _run_compact(self) -> None:
-        if len(self.context.turns) <= 4:
-            msg = f"当前仅 {len(self.context.turns)} 轮记忆，暂无需压缩"
+        if len(self.session.history) <= 8:
+            msg = f"当前仅 {self.session.total_turns} 轮记忆，暂无需压缩"
             self.console.print(f"[dim]{msg}[/]")
             if self.hud:
                 self.hud.log(msg, level="info")
             return
         if self.hud:
             self.hud.update_state(status="thinking", summary="正在压缩历史上下文…")
-        client = VLLMClient(self.config.llm)
         try:
-            before = len(self.context.turns)
-            await self.context.compact(client, keep_recent=4)
-            msg = f"上下文已压缩：{before} 轮 -> {len(self.context.turns)} 轮 + 摘要检查点"
+            before = len(self.session.history)
+            await self.session.compact(keep_recent_messages=8)
+            msg = f"上下文已压缩：{before} 条消息 -> {len(self.session.history)} 条 + 摘要检查点"
             self.console.print(f"[green][COMPACT] {msg}[/]")
             if self.hud:
                 self.hud.log(msg, level="action")
@@ -84,8 +80,6 @@ class LiveSession:
             if self.hud:
                 self.hud.log(err, level="error")
             self._emit_idle_state("待命中")
-        finally:
-            await client.aclose()
 
     def _on_hud_command(self, msg: dict[str, Any]) -> None:
         cmd = str(msg.get("cmd", "")).lower()
@@ -290,8 +284,8 @@ class LiveSession:
                     await self._run_compact()
                     continue
 
-                # Auto-compact if multi-turn history grew beyond threshold
-                if len(self.context.turns) >= self.AUTO_COMPACT_TURNS:
+                # Auto-compact if token budget or turn count exceeded threshold
+                if self.session.should_auto_compact():
                     await self._run_compact()
 
                 self.console.print(f"\n[bold green]>>> New Task:[/] {goal}")
@@ -304,7 +298,7 @@ class LiveSession:
                 )
                 self._active_agent = agent
                 try:
-                    summary = await agent.run(goal, shared_context=self.context)
+                    summary = await agent.run(goal, shared_session=self.session)
                 finally:
                     self._active_agent = None
 

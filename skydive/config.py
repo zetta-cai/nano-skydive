@@ -37,6 +37,18 @@ class LLMConfig(BaseModel):
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     fast_mode: bool = False
     timeout_seconds: float = Field(default=90.0, gt=0.0)
+    auto_compact_tokens: int = Field(default=80000, ge=4000)
+
+
+class MCPServerConfig(BaseModel):
+    name: str
+    transport: Literal["stdio", "http"] = "stdio"
+    command: str | None = None
+    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(default_factory=dict)
+    url: str | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+    enabled: bool = True
 
 
 class PerceptionConfig(BaseModel):
@@ -79,6 +91,7 @@ class SkydiveConfig(BaseModel):
     perception: PerceptionConfig = Field(default_factory=PerceptionConfig)
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
     runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)
+    mcp_servers: list[MCPServerConfig] = Field(default_factory=list)
 
     @classmethod
     def load(

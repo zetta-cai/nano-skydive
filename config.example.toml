@@ -51,5 +51,21 @@ sensitive_apps = [
 
 [runtime]
 runs_dir = "runs"
-post_action_delay_ms = 350
+post_action_delay_ms = 100
 shell_timeout_seconds = 30.0
+
+# Optional external MCP servers loaded automatically via PydanticAI MCPToolset.
+# Uncomment to connect Chrome DevTools / Playwright / Filesystem / custom MCP tools.
+#
+# [[mcp_servers]]
+# name = "chrome-devtools"
+# transport = "stdio"
+# command = "npx"
+# args = ["-y", "chrome-devtools-mcp@latest"]
+# enabled = false
+#
+# [[mcp_servers]]
+# name = "remote-mcp"
+# transport = "http"
+# url = "http://127.0.0.1:8080/mcp"
+# enabled = false

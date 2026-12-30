@@ -6,6 +6,10 @@ Works with any OpenAI-compatible vision-language model endpoint (e.g., local vLL
 
 ## Key Capabilities
 
+- **Open-Source PydanticAI V2 Harness + MCP Client**
+  - Powered by [`pydantic-ai`](https://github.com/pydantic/pydantic-ai) V2 (`OpenAIChatModel`, typed `@agent.tool`, `RunContext`, `MCPToolset`, real `RunUsage` token tracking).
+  - Plug in any external MCP server via `[[mcp_servers]]` in `config.toml` (e.g., Chrome DevTools / Playwright / Filesystem / custom HTTP or stdio MCP servers).
+  - Token-aware auto-compaction + sliding vision window (`prune_vision_history`) keeps vLLM Prefix Caching hot without blowing up context.
 - **Hybrid Perception (Screen + macOS Accessibility + Set-of-Mark)**
   - Native Swift helper (`native/skydive_mac.swift`) captures the screen and frontmost `AXUIElement` tree in parallel.
   - Draws numbered SoM badges `[1]`, `[2]` (password inputs automatically marked `[P#]` in red and redacted) with Retina logical coordinate mapping.
