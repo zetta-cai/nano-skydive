@@ -290,11 +290,19 @@ def build_skydive_agent(
     mcp_toolsets: list[MCPToolset] | None = None,
 ) -> Agent[SkydiveDeps, str]:
     """Construct the PydanticAI V2 Agent with typed macOS GUI/CLI tools and optional MCP toolsets."""
+    from pathlib import Path
+
     model, settings = build_openai_model(config)
+    runtime_env = (
+        f"\nEnvironment:\n"
+        f"- Working Directory (cwd): {Path.cwd()}\n"
+        f"- Home Directory: {Path.home()}\n"
+        f"- Platform: macOS (run_shell starts in cwd; do not guess non-existent paths)\n"
+    )
     agent: Agent[SkydiveDeps, str] = Agent(
         model=model,
         deps_type=SkydiveDeps,
-        instructions=SYSTEM_PROMPT,
+        instructions=SYSTEM_PROMPT + runtime_env,
         model_settings=settings,
         toolsets=mcp_toolsets or None,
         max_tool_concurrency=1,  # GUI actions MUST run strictly sequentially in exact order!
