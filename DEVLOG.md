@@ -67,3 +67,8 @@
 ### 坑 9：PydanticAI V2 API 变更与启动横幅
 - **现象**：V2 移除了 `MCPServerStdio`（改为统一 `MCPToolset` + FastMCP `StdioTransport`/`StreamableHttpTransport`），`run.usage()` 改为属性 `run.usage`，且默认在控制台打印 ASCII 横幅。
 - **解法**：按 V2 原生接口封装 `build_mcp_toolsets`、改用 `run.usage`，并在模块入口设置 `PYDANTIC_AI_NO_BANNER=1` 与 `PYDANTIC_AI_NO_VERSION_CHECK=1`。
+
+### 坑 10：无菜单栏的独立 SwiftUI Accessory 应用里 `Cmd+C / Cmd+V / Cmd+A` 全部失效
+- **现象**：在悬浮胶囊 HUD 输入框里无法用 `Cmd+V` 粘贴、`Cmd+C` 复制或 `Cmd+A` 全选，且输入 `/` 时没有斜杠命令提示。
+- **根因**：以 `.accessory` 启动的独立 `swiftc` 进程默认没有 `NSApp.mainMenu`，macOS 的标准编辑快捷键不会分发到 `NSText` responder chain。
+- **解法**：在 [native/skydive_hud.swift](native/skydive_hud.swift) 的 `AppDelegate` 中注册标准 `Edit` 菜单（`undo:`/`redo:`/`cut:`/`copy:`/`paste:`/`selectAll:`），给日志流开启 `.textSelection(.enabled)`，并增加输入 `/` 时实时过滤弹出的斜杠命令联想面板。

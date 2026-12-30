@@ -28,6 +28,28 @@ struct LogEntry: Identifiable {
     let time: String
 }
 
+struct SlashCommandItem: Identifiable {
+    let id: String
+    let command: String
+    let description: String
+    let icon: String
+}
+
+private let allSlashCommands: [SlashCommandItem] = [
+    SlashCommandItem(id: "new", command: "/new", description: "清空历史，开启全新会话", icon: "plus.bubble"),
+    SlashCommandItem(id: "compact", command: "/compact", description: "压缩历史上下文为摘要检查点", icon: "arrow.down.right.and.arrow.up.left"),
+    SlashCommandItem(id: "pause", command: "/pause", description: "暂停当前执行", icon: "pause.circle"),
+    SlashCommandItem(id: "resume", command: "/resume", description: "继续执行", icon: "play.circle"),
+    SlashCommandItem(id: "stop", command: "/stop", description: "中止当前任务并回到待命", icon: "stop.circle"),
+    SlashCommandItem(id: "mode-confirm", command: "/mode confirm", description: "高危操作确认模式（推荐）", icon: "shield.lefthalf.filled"),
+    SlashCommandItem(id: "mode-strict", command: "/mode strict", description: "严格模式：每步操作都确认", icon: "lock.shield"),
+    SlashCommandItem(id: "mode-auto", command: "/mode auto", description: "自动模式：仅拦截硬禁项", icon: "bolt.shield"),
+    SlashCommandItem(id: "dryrun-on", command: "/dryrun on", description: "开启预演模式（只看不动手）", icon: "eye"),
+    SlashCommandItem(id: "dryrun-off", command: "/dryrun off", description: "关闭预演模式（恢复实机操作）", icon: "hand.tap"),
+    SlashCommandItem(id: "status", command: "/status", description: "查看当前模型与安全配置状态", icon: "info.circle"),
+    SlashCommandItem(id: "quit", command: "/quit", description: "彻底关闭常驻悬浮窗", icon: "xmark.circle"),
+]
+
 func emitCommand(_ dict: [String: Any]) {
     if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
        let str = String(data: data, encoding: .utf8) {
@@ -218,6 +240,20 @@ struct HudRootView: View {
             return "随时提问或下达桌面任务…（/new 新会话 · /compact 压缩）"
         }
         return "Mid-flight Steering：随时输入指令打断并转向…"
+    }
+
+    private var matchingSlashCommands: [SlashCommandItem] {
+        let trimmed = vm.steeringText.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("/") else { return [] }
+        let query = trimmed.lowercased()
+        if query == "/" {
+            return Array(allSlashCommands.prefix(8))
+        }
+        return Array(
+            allSlashCommands
+                .filter { $0.command.lowercased().hasPrefix(query) || $0.command.lowercased().contains(query.dropFirst()) }
+                .prefix(6)
+        )
     }
 
     var body: some View {
@@ -458,6 +494,7 @@ struct HudRootView: View {
                                         Text(entry.text)
                                             .font(.system(size: 11.5))
                                             .foregroundColor(logColor(entry.level))
+                                            .textSelection(.enabled)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                     .id(entry.id)
@@ -478,6 +515,45 @@ struct HudRootView: View {
                             .stroke(AgyPalette.border, lineWidth: 1)
                     )
                     .cornerRadius(12)
+
+                    // Slash-Command Autocomplete Popup (when typing `/`)
+                    if !matchingSlashCommands.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(matchingSlashCommands) { item in
+                                Button(action: {
+                                    vm.steeringText = item.command
+                                    vm.sendSteering()
+                                }) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: item.icon)
+                                            .font(.system(size: 11))
+                                            .foregroundColor(AgyPalette.blue)
+                                            .frame(width: 16)
+                                        Text(item.command)
+                                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                            .foregroundColor(AgyPalette.ink)
+                                        Text(item.description)
+                                            .font(.system(size: 11))
+                                            .foregroundColor(AgyPalette.inkSecondary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Color.white.opacity(0.65))
+                                    .cornerRadius(8)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(6)
+                        .background(AgyPalette.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(AgyPalette.blue.opacity(0.22), lineWidth: 1)
+                        )
+                        .cornerRadius(12)
+                    }
 
                     // Google / Antigravity Pill Input Bar
                     HStack(spacing: 8) {
@@ -545,6 +621,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let vm = HudViewModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setupEditMenu()
         let contentView = NSHostingView(rootView: HudRootView(vm: vm))
 
         let width: CGFloat = 530
@@ -572,6 +649,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         emitCommand(["cmd": "ready"])
         startStdinReader()
+    }
+
+    /// Install standard macOS Edit menu so Cmd+C / Cmd+V / Cmd+X / Cmd+A / Cmd+Z work in TextField.
+    private func setupEditMenu() {
+        let mainMenu = NSMenu()
+        let editMenuItem = NSMenuItem()
+        mainMenu.addItem(editMenuItem)
+
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(NSMenuItem.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenuItem.submenu = editMenu
+
+        NSApp.mainMenu = mainMenu
     }
 
     private func startStdinReader() {
