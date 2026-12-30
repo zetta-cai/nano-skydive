@@ -72,3 +72,10 @@
 - **现象**：在悬浮胶囊 HUD 输入框里无法用 `Cmd+V` 粘贴、`Cmd+C` 复制或 `Cmd+A` 全选，且输入 `/` 时没有斜杠命令提示。
 - **根因**：以 `.accessory` 启动的独立 `swiftc` 进程默认没有 `NSApp.mainMenu`，macOS 的标准编辑快捷键不会分发到 `NSText` responder chain。
 - **解法**：在 [native/skydive_hud.swift](native/skydive_hud.swift) 的 `AppDelegate` 中注册标准 `Edit` 菜单（`undo:`/`redo:`/`cut:`/`copy:`/`paste:`/`selectAll:`），给日志流开启 `.textSelection(.enabled)`，并增加输入 `/` 时实时过滤弹出的斜杠命令联想面板。
+
+### 坑 11：悬浮窗挡住浏览器地址栏，导致 Agent 点进自己输入框触发「自我 Steering 死循环」
+- **现象**：Agent 点击 Chrome 地址栏 `(722, 96)` 并输入 URL + 回车，结果反复触发 `[STEERING QUEUED]: https://github.com/...` 自我打断循环，Chrome 地址栏纹丝不动。
+- **根因**：悬浮窗虽对截屏隐身（`sharingType = .none`），但物理位置默认停在屏幕顶部正中央（正好盖住浏览器地址栏）；`click(722, 96)` 实际点进了悬浮窗自己的输入框，随后的 `type_text(..., press_enter=True)` 直接把 URL 当成用户 Steering 指令发给了自己！
+- **解法**：
+  1. 悬浮窗默认停靠位置从顶部正中改为**右下角**，彻底避开浏览器地址栏与应用顶部工具栏；
+  2. 新增 `click_through` IPC 协议：执行任意 GUI 输入动作（`click` / `type_text` / `hotkey` / `scroll` / `drag`）前自动将悬浮窗设为 `ignoresMouseEvents = true` 并 `resignKey()`，动作完成后立即恢复——哪怕悬浮窗被拖到按钮正上方，Agent 也永远不会再误点或误输入到自己身上！

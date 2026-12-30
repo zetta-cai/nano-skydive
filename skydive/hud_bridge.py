@@ -115,6 +115,10 @@ class HudBridge:
     def clear_logs(self) -> None:
         self.send({"type": "clear_logs"})
 
+    def set_click_through(self, enabled: bool) -> None:
+        """Temporarily make the floating HUD ignore mouse events & resign keyboard focus during GUI actions."""
+        self.send({"type": "click_through", "enabled": enabled})
+
     def log(self, text: str, level: str = "info") -> None:
         self.send({"type": "log", "level": level, "text": text})
 

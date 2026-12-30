@@ -14,6 +14,7 @@ struct IncomingMessage: Decodable {
     let app: String?
     let mode: String?
     let dry_run: Bool?
+    let enabled: Bool?
     let summary: String?
     let level: String?
     let text: String?
@@ -627,8 +628,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let width: CGFloat = 530
         let height: CGFloat = 310
         let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let originX = screenFrame.midX - width / 2
-        let originY = screenFrame.maxY - height - 16
+        // Dock at bottom-right by default so it never covers browser address bars or app toolbars at top-center
+        let originX = screenFrame.maxX - width - 20
+        let originY = screenFrame.minY + 24
 
         panel = FloatingHudPanel(
             contentRect: NSRect(x: originX, y: originY, width: width, height: height),
@@ -678,7 +680,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     continue
                 }
                 DispatchQueue.main.async {
-                    self?.vm.apply(msg)
+                    if msg.type == "click_through" {
+                        let enabled = msg.enabled ?? false
+                        self?.panel.ignoresMouseEvents = enabled
+                        if enabled {
+                            self?.panel.resignKey()
+                            NSApp.deactivate()
+                        }
+                    } else {
+                        self?.vm.apply(msg)
+                    }
                 }
             }
             DispatchQueue.main.async {

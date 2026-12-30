@@ -223,6 +223,9 @@ async def _guarded_execute(
                 return f"User denied action and steered: {outcome.steering_note}"
             return "User denied this action."
 
+    is_gui_input = tool_name in ("click", "type_text", "hotkey", "scroll", "drag")
+    if is_gui_input and deps.hud is not None and not deps.config.safety.dry_run:
+        deps.hud.set_click_through(True)
     try:
         res = await deps.executor.execute(
             tool_name,
@@ -245,6 +248,9 @@ async def _guarded_execute(
         if loop_warn:
             deps.steering.pause(loop_warn)
         return err_msg
+    finally:
+        if is_gui_input and deps.hud is not None and not deps.config.safety.dry_run:
+            deps.hud.set_click_through(False)
 
     style = "yellow" if res.dry_run else ("green" if res.ok else "red")
     deps.console.print(f"[{style}]Action {tool_name}:[/] {res.output}")
